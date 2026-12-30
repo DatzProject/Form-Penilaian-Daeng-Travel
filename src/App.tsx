@@ -6,7 +6,18 @@ import React, { useEffect, useMemo, useState } from "react";
 // https://script.google.com/macros/s/AKfycbxxxxxxxxxxxxxxxxxxxx/exec
 // =====================================================================
 const WEB_APP_URL =
-  "https://script.google.com/macros/s/AKfycbwLUT-wunXFgQ76SrYNmMaEKoT2zWS2w6iKSa25SBkoIgM-n63mzNmz06vDKPHPi5lPBA/exec";
+  "https://script.google.com/macros/s/AKfycbywpo47fG8MPO3CANDHtwAQD2r1rPF3lX6Uiv53THmDKkaGOjKurQZm3dHXuVHEOX534Q/exec";
+
+// Ganti nama kunci ini untuk kegiatan baru agar peserta bisa mengisi lagi
+const STORAGE_KEY = "penilaian-daeng-travel";
+
+function sudahPernahMengisi(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
 
 // Daftar kriteria penilaian — silakan ubah sesuai kebutuhan tour/travel Anda
 const KRITERIA: {
@@ -15,20 +26,19 @@ const KRITERIA: {
   deskripsi: string;
 }[] = [
   {
-    key: "kedisiplinan",
-    label: "Kedisiplinan",
-    deskripsi: "Ketepatan waktu, kepatuhan jadwal keberangkatan/kegiatan",
+    key: "tourLeader",
+    label: "Tour Leader",
+    deskripsi: "Pelayanan Tour Leader selama perjalanan",
   },
   {
-    key: "kerjasama",
-    label: "Kerjasama",
-    deskripsi: "Kerjasama dengan sesama peserta & panitia/tour leader",
+    key: "tourGuide",
+    label: "Tour Guide",
+    deskripsi: "Pelayanan Tour Guide selama perjalanan",
   },
   {
     key: "makanan",
     label: "Makanan",
-    deskripsi:
-      "Kepuasan terhadap kualitas & penyajian makanan selama perjalanan",
+    deskripsi: "Kualitas rasa terhadap makanan selama perjalanan",
   },
   {
     key: "hotel",
@@ -41,41 +51,43 @@ const KRITERIA: {
     deskripsi: "Kenyamanan & ketepatan armada transportasi selama perjalanan",
   },
   {
-    key: "kegiatanPurnabakti",
-    label: "Kepuasan Pelaksanaan Kegiatan Purnabakti",
+    key: "destinasiWisata",
+    label: "Destinasi Wisata",
     deskripsi:
-      "Kepuasan terhadap keseluruhan pelaksanaan kegiatan purnabakti di luar negeri",
+      "Kepuasan terhadap keseluruhan Destinasi Wisata yang dikunjungi selama perjalanan",
   },
 ];
 
 interface SkorKriteria {
-  kedisiplinan: number;
-  kerjasama: number;
+  tourLeader: number;
+  tourGuide: number;
   makanan: number;
   hotel: number;
   transportasi: number;
-  kegiatanPurnabakti: number;
+  destinasiWisata: number;
 }
 
 interface FormState {
   namaPeserta: string;
   skor: SkorKriteria;
   catatan: string;
+  tanggalKeberangkatan: string;
 }
 
 const initialSkor: SkorKriteria = {
-  kedisiplinan: 0,
-  kerjasama: 0,
+  tourLeader: 0,
+  tourGuide: 0,
   makanan: 0,
   hotel: 0,
   transportasi: 0,
-  kegiatanPurnabakti: 0,
+  destinasiWisata: 0,
 };
 
 const initialForm: FormState = {
   namaPeserta: "",
   skor: initialSkor,
   catatan: "",
+  tanggalKeberangkatan: "",
 };
 
 type Status = "idle" | "loading" | "success" | "error";
@@ -84,6 +96,7 @@ export default function App() {
   const [form, setForm] = useState<FormState>(initialForm);
   const [status, setStatus] = useState<Status>("idle");
   const [errorMsg, setErrorMsg] = useState("");
+  const [sudahIsi, setSudahIsi] = useState(sudahPernahMengisi);
 
   const rataRata = useMemo(() => {
     const nilai: number[] = KRITERIA.map((k) => form.skor[k.key]);
@@ -102,7 +115,7 @@ export default function App() {
   }
 
   function validate(): string | null {
-    if (!form.namaPeserta.trim()) return "Nama peserta wajib diisi";
+    if (!form.tanggalKeberangkatan) return "Tanggal keberangkatan wajib diisi";
     const belumDinilai = KRITERIA.find((k) => form.skor[k.key] === 0);
     if (belumDinilai)
       return `Kriteria "${belumDinilai.label}" belum diberi nilai`;
@@ -123,14 +136,15 @@ export default function App() {
 
     const payload = {
       namaPeserta: form.namaPeserta,
-      kedisiplinan: form.skor.kedisiplinan,
-      kerjasama: form.skor.kerjasama,
+      tourLeader: form.skor.tourLeader,
+      tourGuide: form.skor.tourGuide,
       makanan: form.skor.makanan,
       hotel: form.skor.hotel,
       transportasi: form.skor.transportasi,
-      kegiatanPurnabakti: form.skor.kegiatanPurnabakti,
+      destinasiWisata: form.skor.destinasiWisata,
       rataRata,
       catatan: form.catatan,
+      tanggalKeberangkatan: form.tanggalKeberangkatan,
     };
 
     try {
@@ -149,12 +163,33 @@ export default function App() {
         throw new Error(data.message || "Gagal menyimpan data");
       }
 
-      setStatus("success");
-      setForm(initialForm);
+      try {
+        localStorage.setItem(STORAGE_KEY, "true");
+      } catch {
+        // penyimpanan diblokir browser, halaman terima kasih tetap tampil
+      }
+      setSudahIsi(true);
+      window.scrollTo(0, 0);
     } catch (err: any) {
       setStatus("error");
       setErrorMsg(err.message || "Terjadi kesalahan saat mengirim data");
     }
+  }
+
+  if (sudahIsi) {
+    return (
+      <div style={styles.page}>
+        <div style={{ ...styles.card, textAlign: "center" }}>
+          <img
+            src="/daeng-travel-logo.png"
+            alt="Daeng Travel"
+            style={styles.logoCenter}
+          />
+          <h1 style={styles.title}>Terima kasih atas penilaiannya</h1>
+          <p style={styles.subtitle}>Masukan Anda sangat berarti bagi kami.</p>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -164,18 +199,8 @@ export default function App() {
           <img
             src="/daeng-travel-logo.png"
             alt="Daeng Travel"
-            style={styles.logoLeft}
+            style={styles.logoCenter}
           />
-          <div style={styles.logoDivider} />
-          <img
-            src="/semen-tonasa-logo.png"
-            alt="Semen Tonasa"
-            style={styles.logoRight}
-          />
-        </div>
-
-        <div style={styles.eventBadge}>
-          Kegiatan Pra Purnabakti PT. Semen Tonasa 2026 — Malaysia
         </div>
 
         <h1 style={styles.title}>Form Penilaian Peserta Tour Daeng Travel</h1>
@@ -185,12 +210,14 @@ export default function App() {
 
         <form onSubmit={handleSubmit}>
           <div style={styles.field}>
-            <label style={styles.label}>Nama Peserta *</label>
+            <label style={styles.label}>Tanggal Keberangkatan *</label>
             <input
+              type="date"
               style={styles.input}
-              value={form.namaPeserta}
-              onChange={(e) => updateField("namaPeserta", e.target.value)}
-              placeholder="Nama lengkap peserta"
+              value={form.tanggalKeberangkatan}
+              onChange={(e) =>
+                updateField("tanggalKeberangkatan", e.target.value)
+              }
             />
           </div>
 
@@ -237,9 +264,6 @@ export default function App() {
           {status === "error" && (
             <div style={styles.alertError}>{errorMsg}</div>
           )}
-          {status === "success" && (
-            <div style={styles.alertSuccess}>Penilaian berhasil dikirim</div>
-          )}
 
           <button
             type="submit"
@@ -280,9 +304,7 @@ const styles: { [key: string]: React.CSSProperties } = {
     paddingBottom: 16,
     borderBottom: "1px solid #f0f0f0",
   },
-  logoLeft: { height: 56, objectFit: "contain" },
-  logoRight: { height: 80, objectFit: "contain" },
-  logoDivider: { width: 1, height: 40, background: "#e5e7eb" },
+  logoCenter: { height: 72, objectFit: "contain" },
   eventBadge: {
     display: "block",
     width: "fit-content",
